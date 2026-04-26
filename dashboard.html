@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NSE Stock Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#0d1117;color:#e6edf3;min-height:100vh}
+.header{background:linear-gradient(135deg,#1a1f35 0%,#0d1117 100%);border-bottom:1px solid #21262d;padding:16px 24px;display:flex;align-items:center;justify-content:space-between}
+.header h1{font-size:22px;font-weight:700;background:linear-gradient(90deg,#6e8efb,#a777e3);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header p{font-size:13px;color:#8b949e}
+.live-dot{width:8px;height:8px;background:#2ea043;border-radius:50%;display:inline-block;margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.layout{display:grid;grid-template-columns:240px 1fr;height:calc(100vh - 60px)}
+.sidebar{background:#161b22;border-right:1px solid #21262d;overflow-y:auto;padding:12px}
+.sidebar h3{font-size:11px;font-weight:600;color:#8b949e;text-transform:uppercase;letter-spacing:1px;padding:8px 0;margin-bottom:4px}
+.stock-item{padding:10px 12px;border-radius:8px;cursor:pointer;transition:all 0.15s;margin-bottom:4px}
+.stock-item:hover{background:#21262d}
+.stock-item.active{background:linear-gradient(135deg,rgba(110,142,251,0.2),rgba(167,119,227,0.2));border-left:3px solid #6e8efb}
+.stock-ticker{font-size:13px;font-weight:600;color:#e6edf3}
+.stock-name{font-size:11px;color:#8b949e;margin-top:2px}
+.main{overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select{background:#161b22;color:#e6edf3;border:1px solid #30363d;border-radius:8px;padding:8px 14px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer}
+.btn{background:linear-gradient(135deg,#6e8efb,#a777e3);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;font-weight:500;transition:opacity 0.2s}
+.btn:hover{opacity:0.85}
+.btn-outline{background:transparent;border:1px solid #30363d;color:#e6edf3}
+.btn-outline:hover{background:#21262d;opacity:1}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.stat-card{background:#161b22;border:1px solid #21262d;border-radius:10px;padding:14px}
+.stat-label{font-size:11px;color:#8b949e;margin-bottom:6px}
+.stat-value{font-size:20px;font-weight:700}
+.chart-card{background:#161b22;border:1px solid #21262d;border-radius:10px;padding:16px}
+.chart-title{font-size:14px;font-weight:600;margin-bottom:12px;color:#8b949e}
+.green{color:#2ea043} .red{color:#f85149} .orange{color:#d29922}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.badge-buy{background:rgba(46,160,67,0.2);color:#2ea043}
+.badge-sell{background:rgba(248,81,73,0.2);color:#f85149}
+.badge-hold{background:rgba(210,153,34,0.2);color:#d29922}
+
+/* Signals */
+.signal-row{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#0d1117;border-radius:8px;margin-bottom:6px;border-left:3px solid #30363d}
+.signal-row.buy{border-left-color:#2ea043}
+.signal-row.sell{border-left-color:#f85149}
+.signal-row.hold{border-left-color:#d29922}
+.signal-indicator{font-size:13px;font-weight:600}
+.signal-detail{font-size:11px;color:#8b949e;margin-top:2px}
+
+/* Insights grid */
+.insights-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.insight-card{background:#0d1117;border-radius:8px;padding:14px}
+.insight-card h4{font-size:13px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.insight-item{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#161b22;border-radius:6px;margin-bottom:6px;font-size:13px}
+.insight-item .name{font-weight:500}
+.insight-item .sub{font-size:11px;color:#8b949e}
+
+/* Compare modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:#161b22;border:1px solid #30363d;border-radius:14px;padding:24px;width:420px;max-width:90vw}
+.modal h3{font-size:16px;font-weight:700;margin-bottom:16px}
+.modal select{width:100%;margin-bottom:12px;padding:10px 14px;border-radius:8px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+
+/* Indicators panel */
+.indicators-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.ind-card{background:#0d1117;border-radius:8px;padding:12px;text-align:center}
+.ind-name{font-size:11px;color:#8b949e;margin-bottom:4px}
+.ind-val{font-size:18px;font-weight:700}
+
+.spinner{width:36px;height:36px;border:3px solid #21262d;border-top-color:#6e8efb;border-radius:50%;animation:spin 0.8s linear infinite;margin:40px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;color:#8b949e;padding:40px;font-size:14px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>📈 NSE Stock Dashboard</h1>
+    <p><span class="live-dot"></span>Real-time Indian Stock Market Analysis</p>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <h3>📊 Stocks</h3>
+    <div id="stockList"><div class="spinner"></div></div>
+  </div>
+
+  <div class="main">
+    <div class="toolbar">
+      <select id="timeRange">
+        <option value="30">30 Days</option>
+        <option value="60">60 Days</option>
+        <option value="90" selected>90 Days</option>
+        <option value="180">6 Months</option>
+        <option value="365">1 Year</option>
+      </select>
+      <button class="btn" onclick="openCompareModal()">⚖️ Compare Stocks</button>
+      <button class="btn btn-outline" onclick="showInsights()">🔍 Market Insights</button>
+      <button class="btn btn-outline" onclick="showTechnicals()">📐 Technical Analysis</button>
+    </div>
+
+    <div class="stats" id="statsSection">
+      <div class="empty" style="grid-column:1/-1">← Select a stock to begin</div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title" id="chartTitle">Price Chart</div>
+      <canvas id="priceChart" height="320"></canvas>
+    </div>
+
+    <div id="techSection" style="display:none">
+      <div class="chart-card">
+        <div class="chart-title">📐 Technical Signals</div>
+        <div id="signalsContent"></div>
+        <div class="indicators-grid" id="indicatorsGrid"></div>
+      </div>
+    </div>
+
+    <div id="insightsSection" style="display:none">
+      <div class="chart-card">
+        <div class="chart-title">🔍 Market Insights</div>
+        <div class="insights-grid" id="insightsGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Compare Modal -->
+<div class="modal-overlay" id="compareModal">
+  <div class="modal">
+    <h3>⚖️ Compare Stocks</h3>
+    <label style="font-size:12px;color:#8b949e">Stock 1</label>
+    <select id="cmpStock1" style="margin-top:4px"></select>
+    <label style="font-size:12px;color:#8b949e">Stock 2</label>
+    <select id="cmpStock2" style="margin-top:4px"></select>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeCompareModal()">Cancel</button>
+      <button class="btn" onclick="runCompare()">Compare</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASE = window.location.origin;
+let chart = null;
+let currentStock = null;
+let allStocks = [];
+
+async function loadStocks() {
+  const res = await fetch(`${BASE}/companies`);
+  const data = await res.json();
+  allStocks = data.stocks;
+
+  const list = document.getElementById('stockList');
+  list.innerHTML = allStocks.map(s => `
+    <div class="stock-item" id="si-${s.symbol}" onclick="selectStock('${s.symbol}')">
+      <div class="stock-ticker">${s.ticker}</div>
+      <div class="stock-name">${s.name}</div>
+    </div>
+  `).join('');
+
+  // Populate compare dropdowns
+  const opts = allStocks.map(s => `<option value="${s.symbol}">${s.ticker} — ${s.name}</option>`).join('');
+  document.getElementById('cmpStock1').innerHTML = opts;
+  document.getElementById('cmpStock2').innerHTML = opts;
+  if (allStocks.length > 1) document.getElementById('cmpStock2').selectedIndex = 1;
+
+  if (allStocks.length > 0) selectStock(allStocks[0].symbol);
+}
+
+async function selectStock(symbol) {
+  currentStock = symbol;
+  document.querySelectorAll('.stock-item').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById(`si-${symbol}`);
+  if (el) el.classList.add('active');
+  document.getElementById('techSection').style.display = 'none';
+  document.getElementById('insightsSection').style.display = 'none';
+  await loadStockData(symbol);
+}
+
+async function loadStockData(symbol) {
+  showChartSpinner();
+  const days = document.getElementById('timeRange').value;
+  const [sumRes, dataRes] = await Promise.all([
+    fetch(`${BASE}/summary/${symbol}`),
+    fetch(`${BASE}/stock/${symbol}?days=${days}`)
+  ]);
+  const sum = await sumRes.json();
+  const stock = await dataRes.json();
+  renderStats(sum);
+  renderChart(stock);
+}
+
+function renderStats(d) {
+  const items = [
+    {label:'Current Price', value:`₹${d.current_price}`},
+    {label:'Year High', value:`₹${d.year_high}`, cls:'green'},
+    {label:'Year Low', value:`₹${d.year_low}`, cls:'red'},
+    {label:'1Y Return', value:`${d.total_return > 0 ? '+' : ''}${d.total_return}%`, cls: d.total_return > 0 ? 'green' : 'red'},
+    {label:'RSI', value: d.rsi, cls: d.rsi < 30 ? 'green' : d.rsi > 70 ? 'red' : 'orange'},
+    {label:'Volatility', value:`${d.volatility}%`},
+    {label:'Momentum', value:`${d.momentum > 0 ? '+' : ''}${d.momentum}%`, cls: d.momentum > 0 ? 'green' : 'red'},
+    {label:'Avg Volume', value: fmtVol(d.volume)},
+  ];
+  document.getElementById('statsSection').innerHTML = items.map(i => `
+    <div class="stat-card">
+      <div class="stat-label">${i.label}</div>
+      <div class="stat-value ${i.cls || ''}">${i.value}</div>
+    </div>
+  `).join('');
+}
+
+function fmtVol(v) {
+  if (v >= 1e7) return (v/1e7).toFixed(1) + 'Cr';
+  if (v >= 1e5) return (v/1e5).toFixed(1) + 'L';
+  return v.toLocaleString();
+}
+
+function renderChart(data, mode='price') {
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  if (chart) chart.destroy();
+  const dates = data.data.map(d => d.date);
+  document.getElementById('chartTitle').textContent = `${data.name} — Price Chart`;
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: dates,
+      datasets: [
+        {label:'Price', data: data.data.map(d=>d.close), borderColor:'#6e8efb', backgroundColor:'rgba(110,142,251,0.07)', borderWidth:2, tension:0.4, pointRadius:0},
+        {label:'MA7',  data: data.data.map(d=>d.ma7),   borderColor:'#2ea043', borderWidth:1.5, borderDash:[5,5], fill:false, tension:0.4, pointRadius:0},
+        {label:'MA30', data: data.data.map(d=>d.ma30),  borderColor:'#d29922', borderWidth:1.5, borderDash:[5,5], fill:false, tension:0.4, pointRadius:0}
+      ]
+    },
+    options: chartOpts(`₹`)
+  });
+}
+
+function renderCompareChart(data) {
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  if (chart) chart.destroy();
+  document.getElementById('chartTitle').textContent = 'Stock Comparison (Normalized %)';
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.chart.dates,
+      datasets: [
+        {label:data.stock1.name, data:data.chart.stock1_data, borderColor:'#6e8efb', backgroundColor:'rgba(110,142,251,0.07)', borderWidth:2, tension:0.4, pointRadius:0},
+        {label:data.stock2.name, data:data.chart.stock2_data, borderColor:'#f85149', backgroundColor:'rgba(248,81,73,0.07)', borderWidth:2, tension:0.4, pointRadius:0}
+      ]
+    },
+    options: chartOpts('%')
+  });
+}
+
+function chartOpts(unit) {
+  return {
+    responsive:true,
+    plugins:{
+      legend:{labels:{color:'#8b949e', font:{family:'Inter'}}},
+      tooltip:{mode:'index', intersect:false}
+    },
+    scales:{
+      y:{ticks:{color:'#8b949e', callback:v=>unit+v}, grid:{color:'#21262d'}},
+      x:{ticks:{color:'#8b949e', maxTicksLimit:8}, grid:{color:'#21262d'}}
+    },
+    interaction:{mode:'nearest', axis:'x', intersect:false}
+  };
+}
+
+function showChartSpinner() {
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  if (chart) chart.destroy();
+  chart = null;
+}
+
+// ---- COMPARE ----
+function openCompareModal() { document.getElementById('compareModal').classList.add('open'); }
+function closeCompareModal() { document.getElementById('compareModal').classList.remove('open'); }
+
+async function runCompare() {
+  const s1 = document.getElementById('cmpStock1').value;
+  const s2 = document.getElementById('cmpStock2').value;
+  if (s1 === s2) { alert('Please select two different stocks'); return; }
+  closeCompareModal();
+  document.getElementById('techSection').style.display = 'none';
+  document.getElementById('insightsSection').style.display = 'none';
+  showChartSpinner();
+  const days = document.getElementById('timeRange').value;
+  const res = await fetch(`${BASE}/compare?stock1=${s1}&stock2=${s2}&days=${days}`);
+  const data = await res.json();
+  renderCompareChart(data);
+  document.getElementById('statsSection').innerHTML = `
+    <div class="stat-card"><div class="stat-label">${data.stock1.name}</div><div class="stat-value ${data.stock1.return>0?'green':'red'}">${data.stock1.return>0?'+':''}${data.stock1.return}%</div></div>
+    <div class="stat-card"><div class="stat-label">${data.stock2.name}</div><div class="stat-value ${data.stock2.return>0?'green':'red'}">${data.stock2.return>0?'+':''}${data.stock2.return}%</div></div>
+    <div class="stat-card"><div class="stat-label">Correlation</div><div class="stat-value">${data.analysis.correlation}</div></div>
+    <div class="stat-card"><div class="stat-label">🏆 Better</div><div class="stat-value green">${data.analysis.better_performer.replace('.NS','')}</div></div>
+    <div class="stat-card"><div class="stat-label">Return Diff</div><div class="stat-value">${data.analysis.return_diff}%</div></div>
+  `;
+}
+
+// ---- INSIGHTS ----
+async function showInsights() {
+  document.getElementById('techSection').style.display = 'none';
+  const sec = document.getElementById('insightsSection');
+  const grid = document.getElementById('insightsGrid');
+  sec.style.display = 'block';
+  grid.innerHTML = '<div class="spinner"></div>';
+  const days = document.getElementById('timeRange').value;
+  const res = await fetch(`${BASE}/insights?days=${days}`);
+  const data = await res.json();
+
+  const mkItem = (s, cls) => `
+    <div class="insight-item">
+      <div><div class="name">${s.ticker}</div><div class="sub">${s.name}</div></div>
+      <div class="${cls}" style="font-weight:600">${s.return > 0 ? '+' : ''}${s.return}%</div>
+    </div>`;
+
+  grid.innerHTML = `
+    <div class="insight-card">
+      <h4>🚀 Top Gainers</h4>
+      ${data.gainers.map(s => mkItem(s,'green')).join('')}
+    </div>
+    <div class="insight-card">
+      <h4>📉 Top Losers</h4>
+      ${data.losers.map(s => mkItem(s,'red')).join('')}
+    </div>
+  `;
+}
+
+// ---- TECHNICALS ----
+async function showTechnicals() {
+  if (!currentStock) { alert('Please select a stock first'); return; }
+  document.getElementById('insightsSection').style.display = 'none';
+  const sec = document.getElementById('techSection');
+  sec.style.display = 'block';
+  document.getElementById('signalsContent').innerHTML = '<div class="spinner"></div>';
+  document.getElementById('indicatorsGrid').innerHTML = '';
+
+  const res = await fetch(`${BASE}/technical/${currentStock}`);
+  const data = await res.json();
+
+  const signalBadge = s => `<span class="badge badge-${s.toLowerCase()}">${s}</span>`;
+  document.getElementById('signalsContent').innerHTML = data.signals.map(s => `
+    <div class="signal-row ${s.signal.toLowerCase()}">
+      <div>
+        <div class="signal-indicator">${s.indicator}</div>
+        <div class="signal-detail">${s.reason || (s.macd !== undefined ? `MACD ${s.macd} / Signal ${s.signal_line}` : '') || (s.price !== undefined ? `Price ₹${s.price} vs MA30 ₹${s.ma30}` : '') || ''}</div>
+      </div>
+      ${signalBadge(s.signal)}
+    </div>
+  `).join('');
+
+  const ind = data.indicators;
+  const indItems = [
+    {name:'RSI', val: ind.rsi, cls: ind.rsi < 30 ? 'green' : ind.rsi > 70 ? 'red' : 'orange'},
+    {name:'MACD', val: ind.macd, cls: ind.macd > 0 ? 'green' : 'red'},
+    {name:'MA7', val: `₹${ind.ma7}`},
+    {name:'MA30', val: `₹${ind.ma30}`},
+    {name:'BB Upper', val: `₹${ind.bb_upper}`},
+    {name:'BB Lower', val: `₹${ind.bb_lower}`},
+    {name:'Momentum', val: `${ind.momentum > 0 ? '+' : ''}${ind.momentum}%`, cls: ind.momentum > 0 ? 'green' : 'red'},
+    {name:'Volatility', val: `${ind.volatility}%`},
+  ];
+  document.getElementById('indicatorsGrid').innerHTML = indItems.map(i => `
+    <div class="ind-card">
+      <div class="ind-name">${i.name}</div>
+      <div class="ind-val ${i.cls||''}">${i.val}</div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('timeRange').addEventListener('change', () => {
+  if (currentStock) loadStockData(currentStock);
+});
+
+loadStocks();
+</script>
+</body>
+</html>
