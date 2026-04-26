@@ -61,18 +61,29 @@ docker-compose up --build
 
 ## ☁️ Deployment to Render
 
-1. Create a GitHub repository and push this code
-2. Go to [Render.com](https://render.com) and sign up
-3. Connect your GitHub account
-4. Create a new Web Service
-5. Select your repository
-6. Configure:
-   - Runtime: Python 3
-   - Build Command: `pip install -r requirements.txt`
-   - Start Command: `uvicorn app:app --host 0.0.0.0 --port $PORT`
-7. Deploy!
+### Quick Deploy (Windows)
+Run the deployment script:
+```bash
+deploy.bat
+```
 
-The app will be live at `https://your-app-name.onrender.com`
+### Quick Deploy (Linux/Mac)
+```bash
+chmod +x deploy.sh
+./deploy.sh
+```
+
+### Manual Deploy
+1. Install GitHub CLI: `winget install --id GitHub.cli`
+2. Authenticate: `gh auth login`
+3. Create repo: `gh repo create stock-dashboard --public --source=. --push`
+4. Go to [render.com](https://render.com)
+5. Create Web Service with these settings:
+   - **Runtime**: Python 3
+   - **Build Command**: `pip install -r requirements.txt`
+   - **Start Command**: `uvicorn app:app --host 0.0.0.0 --port $PORT`
+
+Your app will be live at: `https://stock-dashboard.onrender.com`
 
 ## 📡 API Endpoints
 
